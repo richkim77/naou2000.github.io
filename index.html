@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TRAIL LOG | 산행 & 트레킹 아카이브</title>
+  <style>
+    :root {
+      --bg: #f6f7f5;
+      --surface: #ffffff;
+      --primary: #1b4332;
+      --primary-light: #2d6a4f;
+      --accent: #d97706;
+      --text-main: #1f2937;
+      --text-sub: #6b7280;
+      --border: #e5e7eb;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", sans-serif;
+      background-color: var(--bg);
+      color: var(--text-main);
+      line-height: 1.6;
+    }
+
+    /* 헤더 */
+    header {
+      background: linear-gradient(135deg, #1b4332 0%, #081c15 100%);
+      color: #fff;
+      padding: 64px 20px 56px;
+      text-align: center;
+    }
+    header .badge {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.15);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+    }
+    header h1 { font-size: 2.2rem; font-weight: 800; margin-bottom: 10px; }
+    header p { color: #d1fae5; font-size: 1rem; max-width: 540px; margin: 0 auto; }
+
+    /* 컨테이너 */
+    .container { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+
+    /* 누적 통계 대시보드 */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin-top: -32px;
+      margin-bottom: 40px;
+    }
+    .stat-card {
+      background: var(--surface);
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+      text-align: center;
+      border: 1px solid var(--border);
+    }
+    .stat-card .label { font-size: 0.85rem; color: var(--text-sub); margin-bottom: 4px; }
+    .stat-card .value { font-size: 1.6rem; font-weight: 800; color: var(--primary); }
+
+    /* 필터 버튼 */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 24px;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .filter-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+    .filter-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-main);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .filter-btn.active, .filter-btn:hover {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    /* 산행 카드 그리드 */
+    .trail-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 24px;
+      margin-bottom: 64px;
+    }
+    .trail-card {
+      background: var(--surface);
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+      transition: transform 0.2s, box-shadow 0.2s;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+    }
+    .trail-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 10px 24px rgba(0,0,0,0.09);
+    }
+    .trail-thumb {
+      height: 190px;
+      background-size: cover;
+      background-position: center;
+      position: relative;
+    }
+    .trail-category {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(27, 67, 50, 0.9);
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+    .trail-body { padding: 20px; flex: 1; display: flex; flex-direction: column; }
+    .trail-date { font-size: 0.8rem; color: var(--text-sub); margin-bottom: 4px; }
+    .trail-title { font-size: 1.2rem; font-weight: 700; margin-bottom: 8px; }
+    .trail-route { font-size: 0.9rem; color: var(--text-sub); margin-bottom: 16px; flex: 1; }
+    .trail-meta {
+      display: flex;
+      justify-content: space-between;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--primary-light);
+    }
+
+    /* 상세 모달 */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      max-width: 600px;
+      width: 100%;
+      border-radius: 16px;
+      overflow: hidden;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-img { width: 100%; height: 240px; object-fit: cover; }
+    .modal-content { padding: 24px; }
+    .modal-close {
+      float: right;
+      background: none;
+      border: none;
+      font-size: 1.5rem;
+      cursor: pointer;
+      color: var(--text-sub);
+    }
+    .info-box {
+      background: var(--bg);
+      padding: 14px;
+      border-radius: 10px;
+      margin: 16px 0;
+      font-size: 0.9rem;
+    }
+    .info-box p { margin-bottom: 6px; }
+    .info-box p:last-child { margin-bottom: 0; }
+
+    footer {
+      text-align: center;
+      padding: 32px 20px;
+      color: var(--text-sub);
+      font-size: 0.85rem;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <span class="badge">MOUNTAIN & TREKKING ARCHIVE</span>
+    <h1>나의 산행 기록장</h1>
+    <p>걸어온 능선과 봉우리의 데이터, 그리고 길 위에서 만난 풍경을 기록합니다.</p>
+  </header>
+
+  <main class="container">
+    <!-- 누적 통계 영역 (하단 데이터에서 자동 계산됨) -->
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="label">총 산행 횟수</div>
+        <div class="value" id="stat-count">0회</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">누적 산행 거리</div>
+        <div class="value" id="stat-distance">0 km</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">누적 상승 고도</div>
+        <div class="value" id="stat-elevation">0 m</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">최고 도달 고도</div>
+        <div class="value" id="stat-max-alt">0 m</div>
+      </div>
+    </section>
+
+    <!-- 카테고리 필터 -->
+    <section class="filter-bar">
+      <div class="filter-buttons" id="filter-buttons">
+        <button class="filter-btn active" data-category="ALL">전체</button>
+        <button class="filter-btn" data-category="국내명산">국내명산</button>
+        <button class="filter-btn" data-category="종주·환종주">종주·환종주</button>
+        <button class="filter-btn" data-category="해외트레킹">해외트레킹</button>
+      </div>
+    </section>
+
+    <!-- 산행 목록 카드 -->
+    <section class="trail-grid" id="trail-grid"></section>
+  </main>
+
+  <!-- 상세 보기 모달 -->
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="modal">
+      <img id="modal-img" class="modal-img" src="" alt="산행 사진" />
+      <div class="modal-content">
+        <button class="modal-close" id="modal-close">&times;</button>
+        <div class="trail-date" id="modal-date"></div>
+        <h2 id="modal-title" style="margin-bottom: 8px;"></h2>
+        <p id="modal-memo" style="color: var(--text-main);"></p>
+        <div class="info-box">
+          <p><strong>📍 코스 경로:</strong> <span id="modal-route"></span></p>
+          <p><strong>🚩 들머리 위치:</strong> <span id="modal-trailhead"></span></p>
+          <p><strong>📊 기록 스펙:</strong> <span id="modal-specs"></span></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    &copy; 2026 My Trail Archive. Hosted on GitHub Pages.
+  </footer>
+
+  <script>
+    // ==========================================
+    // [데이터 관리 영역] 새로운 산행을 다녀오면 아래 배열에 추가하세요!
+    // ==========================================
+    const trailData = [
+      {
+        title: "설악산 귀때기청봉",
+        category: "국내명산",
+        date: "2026.10.18",
+        route: "한계령휴게소 - 한계령삼거리 - 귀때기청봉(1,578m) - 원점회귀",
+        trailhead: "강원 인제군 북면 설악로 1 (한계령 탐방지원센터)",
+        distance: 9.4,
+        elevation: 820,
+        maxAltitude: 1578,
+        duration: "5시간 20분",
+        image: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=80",
+        memo: "너덜지대가 길어 발목 보호가 필수였던 코스. 능선에서 바라보는 서북능선과 단풍 조망이 압도적이었습니다."
+      },
+      {
+        title: "영남알프스 가지산·운문산 연계",
+        category: "종주·환종주",
+        date: "2026.09.12",
+        route: "석남터널 - 중봉 - 가지산(1,241m) - 아랫재 - 운문산 - 상양마을",
+        trailhead: "울산 울주군 상북면 덕현리 (석남터널 입구)",
+        distance: 14.8,
+        elevation: 1050,
+        maxAltitude: 1241,
+        duration: "6시간 45분",
+        image: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80",
+        memo: "억새 능선과 암릉 구간이 조화로운 영남알프스 대표 코스. 날머리 하산 후 대중교통 시간표를 미리 체크하는 것이 좋습니다."
+      },
+      {
+        title: "후지산 요시다 루트",
+        category: "해외트레킹",
+        date: "2026.08.05",
+        route: "후지 스바루라인 5합목 - 8합목 산장(1박) - 후지산 정상(3,776m) - 하산",
+        trailhead: "일본 야마나시현 후지요시다시 5합목",
+        distance: 15.2,
+        elevation: 1470,
+        maxAltitude: 3776,
+        duration: "1박 2일 (총 11시간)",
+        image: "https://images.unsplash.com/photo-1490806843957-31f4c9a91c65?auto=format&fit=crop&w=900&q=80",
+        memo: "3,000m 이상 고소 적응을 위해 8합목에서 휴식 후 일출 산행 진행. 정상 분화구 순환(오하치메구리)까지 완주."
+      }
+    ];
+
+    // ==========================================
+    // 화면 렌더링 및 통계 자동 계산 로직
+    // ==========================================
+    const gridEl = document.getElementById("trail-grid");
+    const modalBackdrop = document.getElementById("modal-backdrop");
+
+    function updateStats(data) {
+      const totalCount = data.length;
+      const totalDist = data.reduce((sum, item) => sum + item.distance, 0).toFixed(1);
+      const totalElev = data.reduce((sum, item) => sum + item.elevation, 0).toLocaleString();
+      const maxAlt = Math.max(...data.map(item => item.maxAltitude)).toLocaleString();
+
+      document.getElementById("stat-count").textContent = `${totalCount}회`;
+      document.getElementById("stat-distance").textContent = `${totalDist} km`;
+      document.getElementById("stat-elevation").textContent = `${totalElev} m`;
+      document.getElementById("stat-max-alt").textContent = `${maxAlt} m`;
+    }
+
+    function renderCards(category = "ALL") {
+      gridEl.innerHTML = "";
+      const filtered = category === "ALL"
+        ? trailData
+        : trailData.filter(item => item.category === category);
+
+      filtered.forEach((item) => {
+        const card = document.createElement("article");
+        card.className = "trail-card";
+        card.innerHTML = `
+          <div class="trail-thumb" style="background-image: url('${item.image}')">
+            <span class="trail-category">${item.category}</span>
+          </div>
+          <div class="trail-body">
+            <div class="trail-date">${item.date}</div>
+            <h3 class="trail-title">${item.title}</h3>
+            <p class="trail-route">${item.route}</p>
+            <div class="trail-meta">
+              <span>거리 ${item.distance}km</span>
+              <span>고도 +${item.elevation}m</span>
+              <span>${item.duration}</span>
+            </div>
+          </div>
+        `;
+        card.addEventListener("click", () => openModal(item));
+        gridEl.appendChild(card);
+      });
+    }
+
+    function openModal(item) {
+      document.getElementById("modal-img").src = item.image;
+      document.getElementById("modal-date").textContent = `${item.date} · ${item.category}`;
+      document.getElementById("modal-title").textContent = item.title;
+      document.getElementById("modal-memo").textContent = item.memo;
+      document.getElementById("modal-route").textContent = item.route;
+      document.getElementById("modal-trailhead").textContent = item.trailhead;
+      document.getElementById("modal-specs").textContent =
+        `거리 ${item.distance}km / 누적상승 +${item.elevation}m / 최고고도 ${item.maxAltitude}m / 소요 ${item.duration}`;
+      modalBackdrop.classList.add("open");
+    }
+
+    document.getElementById("modal-close").addEventListener("click", () => {
+      modalBackdrop.classList.remove("open");
+    });
+    modalBackdrop.addEventListener("click", (e) => {
+      if (e.target === modalBackdrop) modalBackdrop.classList.remove("open");
+    });
+
+    document.querySelectorAll(".filter-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderCards(btn.dataset.category);
+      });
+    });
+
+    // 초기 실행
+    updateStats(trailData);
+    renderCards();
+  </script>
+</body>
+</html>
